@@ -25,7 +25,7 @@ android {
     compileSdkVersion 35
     ndkVersion "27.2.12479018"
     defaultConfig {
-        applicationId "com.classicreborn.game"
+        applicationId "com.classicreborn.grison"
         minSdkVersion 24
         targetSdkVersion 35
         versionCode versionNumber(classicRebornVersion)
