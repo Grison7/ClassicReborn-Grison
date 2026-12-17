@@ -1,0 +1,35 @@
+name: Grison Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Apply Grison modifications
+        run: unzip -o Grison-GitHub-alteracoes.zip
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android tools
+        run: sdkmanager "platforms;android-35" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build signed test APK
+        working-directory: TatouSource/android
+        run: bash ./gradlew assembleDebug --no-daemon -PclassicRebornVersion=dev
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ClassicReborn-Grison-APK
+          path: TatouSource/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
