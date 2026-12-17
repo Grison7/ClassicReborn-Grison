@@ -2,6 +2,10 @@ name: Grison Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/grison-build.yml'
 
 permissions:
   contents: read
@@ -23,6 +27,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android tools
         run: sdkmanager "platforms;android-35" "ndk;27.2.12479018" "cmake;3.22.1"
