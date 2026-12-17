@@ -100,6 +100,48 @@ jobs:
               ImGui::End();
               ImGui::PopStyleVar(3);'''+s[b:]
           p.write_text(s)
+          p=Path("TatouSource/FitdLib/remaster/config/debugCheats.cpp")
+          s=p.read_text()
+          s=s.replace('#include "debugCheats.h"', '#include "debugCheats.h"\n#include "playerLife.h"')
+          s=s.replace('static std::atomic_bool s_open(false);','static std::atomic_bool s_open(false);\nstatic std::atomic<int> s_hpRequest(-1);')
+          anchor='            ImGui::SliderFloat("UI scale", &scale, 1.2f, 2.5f, "%.1f");'
+          assert anchor in s
+          s=s.replace(anchor,anchor+'''
+                      if (s16* hp = playerLifeValue()) {
+                          ImGui::Text("Health: %d HP", (int)*hp);
+                          static int targetHP = 500;
+                          ImGui::InputInt("Target HP", &targetHP, 10, 100);
+                          if (targetHP < 1) targetHP = 1;
+                          if (targetHP > 999) targetHP = 999;
+                          if (ImGui::Button("Set HP", ImVec2(-1,h))) s_hpRequest.store(targetHP);
+                          if (ImGui::Button("+100 HP", ImVec2(-1,h))) s_hpRequest.store(*hp > 899 ? 999 : (*hp < 0 ? 100 : *hp + 100));
+                          if (const PlayerLife* pl = playerLife()) {
+                              if (ImGui::Button("Restore starting HP", ImVec2(-1,h))) s_hpRequest.store(pl->start);
+                          }
+                          ImGui::TextDisabled("Health changes apply when gameplay resumes.");
+                      }
+                      bool lifeOn = g_settings.cheats.enabled && g_settings.cheats.infiniteLife;
+                      if (ImGui::Button(lifeOn ? "Infinite health: ON" : "Infinite health: OFF", ImVec2(-1,h))) {
+                          g_settings.cheats.enabled = true;
+                          g_settings.cheats.infiniteLife = !lifeOn;
+                      }
+                      if (g_gameId != JACK) {
+                          bool ammoOn = g_settings.cheats.enabled && g_settings.cheats.infiniteAmmo;
+                          if (ImGui::Button(ammoOn ? "Infinite ammo: ON" : "Infinite ammo: OFF", ImVec2(-1,h))) {
+                              g_settings.cheats.enabled = true;
+                              g_settings.cheats.infiniteAmmo = !ammoOn;
+                          }
+                      }
+          ''')
+          anchor='static void onGameLoopTick()\n{'
+          assert anchor in s
+          s=s.replace(anchor,anchor+'''
+              const int hpRequest = s_hpRequest.exchange(-1);
+              if (hpRequest > 0) {
+                  if (s16* hp = playerLifeValue()) *hp = (s16)hpRequest;
+              }
+          ''')
+          p.write_text(s)
           PY
 
       - uses: actions/setup-java@v5
