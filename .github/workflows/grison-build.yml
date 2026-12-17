@@ -21,6 +21,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Android tools
         run: sdkmanager "platforms;android-35" "ndk;27.2.12479018" "cmake;3.22.1"
 
