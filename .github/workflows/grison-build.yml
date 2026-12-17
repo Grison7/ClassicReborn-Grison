@@ -18,7 +18,89 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Apply Grison modifications
-        run: unzip -o Grison-GitHub-alteracoes.zip
+        run: |
+          unzip -o Grison-GitHub-alteracoes.zip
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("TatouSource/FitdLib/remaster/config/debugCheats.cpp")
+          s=p.read_text()
+          a=s.index("    ImGuiIO& io = ImGui::GetIO();",s.index("void debugCheatsDraw()"))
+          b=s.index("\n    if (!open)",a)
+          s=s[:a]+'''    ImGuiIO& io = ImGui::GetIO();
+              static float scale = 1.8f;
+              const float h = io.DisplaySize.y * 0.075f;
+              ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+              ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x * 0.94f, io.DisplaySize.y * 0.94f), ImGuiCond_Always);
+              ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(12, 8));
+              ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(12, 8));
+              ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 30.0f);
+              bool open = true;
+              if (ImGui::Begin("Advanced cheats", &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
+              {
+                  ImGui::SetWindowFontScale(scale);
+                  if (ImGui::Button("Close / apply", ImVec2(-1,h))) s_open.store(false);
+                  static int tab = 1;
+                  const float w = (ImGui::GetContentRegionAvail().x - 24.0f) / 3.0f;
+                  if (ImGui::Button("Player", ImVec2(w,h))) tab=0;
+                  ImGui::SameLine();
+                  if (ImGui::Button("Inventory", ImVec2(w,h))) tab=1;
+                  ImGui::SameLine();
+                  if (ImGui::Button("Teleport", ImVec2(w,h))) tab=2;
+                  ImGui::Separator();
+                  if (tab == 0) {
+                      bool noclip = s_noclip.load();
+                      if (ImGui::Button(noclip ? "Noclip: ON" : "Noclip: OFF", ImVec2(-1,h))) s_noclip.store(!noclip);
+                      ImGui::SliderFloat("UI scale", &scale, 1.2f, 2.5f, "%.1f");
+                      if (validPlayer()) {
+                          const auto& a = ListObjets[currentCameraTargetActor];
+                          ImGui::Text("Map %d Room %d", a.stage,a.room);
+                          ImGui::Text("XYZ %d %d %d", a.roomX,a.roomY,a.roomZ);
+                      }
+                  } else if (tab == 2) {
+                      if (validPlayer()) {
+                          const auto& a = ListObjets[currentCameraTargetActor];
+                          ImGui::Text("Map %d Room %d XYZ %d %d %d", a.stage,a.room,a.roomX,a.roomY,a.roomZ);
+                          ImGui::InputInt("Room", &s_room);
+                          ImGui::InputInt("X", &s_x, 100); ImGui::InputInt("Y", &s_y, 100); ImGui::InputInt("Z", &s_z, 100);
+                          bool valid = s_room >= 0 && s_room < (int)roomDataTable.size() && roomDataTable[s_room].numCameraInRoom > 0 && s_x >= -16000 && s_x <= 16000 && s_y >= -16000 && s_y <= 16000 && s_z >= -16000 && s_z <= 16000;
+                          ImGui::BeginDisabled(!valid);
+                          if (ImGui::Button("Teleport (current map)", ImVec2(-1,h))) { s_teleport=true; s_open.store(false); }
+                          ImGui::EndDisabled();
+                      }
+                  } else {
+                      ImGui::Text("Free inventory slots: %d", room - chosen);
+                      static char filter[64] = "";
+                      ImGui::SetNextItemWidth(-1.0f);
+                      ImGui::InputTextWithHint("##filter", "Search name or object ID", filter, sizeof(filter));
+                      const std::string wanted = searchKey(filter, false);
+                      ImGui::BeginChild("##items");
+                      for (int i = 0; i < (int)ListWorldObjets.size(); i++) {
+                          const tWorldObject& object = ListWorldObjets[i];
+                          if (!isItem(object)) continue;
+                          const std::string name = itemName(object);
+                          if (!wanted.empty() && searchKey(name, true).find(wanted) == std::string::npos && std::to_string(i).find(wanted) == std::string::npos) continue;
+                          ImGui::PushID(i);
+                          const bool have = (object.foundFlag & 0x8000) || carried(i);
+                          const bool chosenItem = pending(i);
+                          ImGui::BeginDisabled(have || chosenItem || room - chosen <= 0);
+                          if (ImGui::Button(have ? "Owned" : (chosenItem ? "Queued" : "Add"), ImVec2(110*scale,h))) {
+                              std::lock_guard<std::mutex> lock(s_pendingMutex);
+                              s_pending.push_back(i);
+                              ++chosen;
+                          }
+                          ImGui::EndDisabled();
+                          ImGui::SameLine();
+                          ImGui::TextWrapped("%s (ID %d)", toUtf8(name).c_str(), i);
+                          ImGui::Separator();
+                          ImGui::PopID();
+                      }
+                      ImGui::EndChild();
+                  }
+              }
+              ImGui::End();
+              ImGui::PopStyleVar(3);'''+s[b:]
+          p.write_text(s)
+          PY
 
       - uses: actions/setup-java@v5
         with:
